@@ -45,6 +45,24 @@ export default function Home() {
     angle: 0,
   };
 
+  // 计算周期（以动画帧数为单位）
+  const earthOrbitPeriod = (2 * Math.PI) / earth.speed; // 地球公转周期
+  const moonOrbitPeriod = (2 * Math.PI) / moon.speed; // 月亮公转周期
+  const earthRotationPeriod = earthOrbitPeriod / 365.25; // 地球自转周期（1年=365.25天）
+  const moonRotationPeriod = moonOrbitPeriod; // 月亮自转周期（与公转周期相同，潮汐锁定）
+
+  // 计算当前进度
+  const earthOrbitProgress = (animationTime % earthOrbitPeriod) / earthOrbitPeriod;
+  const moonOrbitProgress = (animationTime % moonOrbitPeriod) / moonOrbitPeriod;
+  const earthRotationProgress = (animationTime % earthRotationPeriod) / earthRotationPeriod;
+  const moonRotationProgress = (animationTime % moonRotationPeriod) / moonRotationPeriod;
+
+  // 计算显示的周期数
+  const earthOrbitCycles = Math.floor(animationTime / earthOrbitPeriod);
+  const moonOrbitCycles = Math.floor(animationTime / moonOrbitPeriod);
+  const earthRotationCycles = Math.floor(animationTime / earthRotationPeriod);
+  const moonRotationCycles = Math.floor(animationTime / moonRotationPeriod);
+
   // 动画循环
   useEffect(() => {
     if (!isPlaying) return;
@@ -133,7 +151,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-4xl">
+      <div className="w-full max-w-6xl">
         <h1 className="text-4xl font-bold text-white text-center mb-2">
           太阳-地球-月亮关系动画
         </h1>
@@ -141,14 +159,108 @@ export default function Home() {
           展示地球绕太阳公转、月亮绕地球公转的动态关系
         </p>
 
-        {/* 画布 */}
-        <div className="flex justify-center mb-8">
-          <canvas
-            ref={canvasRef}
-            width={600}
-            height={600}
-            className="border-2 border-gray-600 rounded-lg shadow-2xl bg-black"
-          />
+        {/* 主容器：动画和数据面板 */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {/* 左侧：动画画布 */}
+          <div className="lg:col-span-2 flex justify-center">
+            <canvas
+              ref={canvasRef}
+              width={600}
+              height={600}
+              className="border-2 border-gray-600 rounded-lg shadow-2xl bg-black w-full max-w-md lg:max-w-full"
+            />
+          </div>
+
+          {/* 右侧：实时数据面板 */}
+          <div className="bg-gray-800 rounded-lg p-6 space-y-6">
+            <h2 className="text-xl font-bold text-white mb-4">实时数据</h2>
+
+            {/* 地球数据 */}
+            <div className="bg-gray-900 rounded p-4 space-y-3">
+              <h3 className="text-blue-400 font-semibold flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-blue-400"></div>
+                地球
+              </h3>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-400">公转周期：</span>
+                  <span className="text-white font-mono">{earthOrbitCycles.toString().padStart(4, "0")} 年</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">公转进度：</span>
+                  <span className="text-white font-mono">{(earthOrbitProgress * 100).toFixed(1)}%</span>
+                </div>
+                <div className="w-full bg-gray-700 rounded-full h-2">
+                  <div
+                    className="bg-blue-400 h-2 rounded-full transition-all"
+                    style={{ width: `${earthOrbitProgress * 100}%` }}
+                  ></div>
+                </div>
+
+                <div className="flex justify-between pt-2">
+                  <span className="text-gray-400">自转周期：</span>
+                  <span className="text-white font-mono">{earthRotationCycles.toString().padStart(4, "0")} 天</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">自转进度：</span>
+                  <span className="text-white font-mono">{(earthRotationProgress * 100).toFixed(1)}%</span>
+                </div>
+                <div className="w-full bg-gray-700 rounded-full h-2">
+                  <div
+                    className="bg-blue-300 h-2 rounded-full transition-all"
+                    style={{ width: `${earthRotationProgress * 100}%` }}
+                  ></div>
+                </div>
+              </div>
+            </div>
+
+            {/* 月亮数据 */}
+            <div className="bg-gray-900 rounded p-4 space-y-3">
+              <h3 className="text-gray-300 font-semibold flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-gray-300"></div>
+                月亮
+              </h3>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-400">公转周期：</span>
+                  <span className="text-white font-mono">{moonOrbitCycles.toString().padStart(4, "0")} 月</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">公转进度：</span>
+                  <span className="text-white font-mono">{(moonOrbitProgress * 100).toFixed(1)}%</span>
+                </div>
+                <div className="w-full bg-gray-700 rounded-full h-2">
+                  <div
+                    className="bg-gray-300 h-2 rounded-full transition-all"
+                    style={{ width: `${moonOrbitProgress * 100}%` }}
+                  ></div>
+                </div>
+
+                <div className="flex justify-between pt-2">
+                  <span className="text-gray-400">自转周期：</span>
+                  <span className="text-white font-mono">{moonRotationCycles.toString().padStart(4, "0")} 月</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">自转进度：</span>
+                  <span className="text-white font-mono">{(moonRotationProgress * 100).toFixed(1)}%</span>
+                </div>
+                <div className="w-full bg-gray-700 rounded-full h-2">
+                  <div
+                    className="bg-gray-400 h-2 rounded-full transition-all"
+                    style={{ width: `${moonRotationProgress * 100}%` }}
+                  ></div>
+                </div>
+              </div>
+            </div>
+
+            {/* 说明 */}
+            <div className="bg-gray-900 rounded p-3 text-xs text-gray-400 space-y-1">
+              <p>💡 <strong>提示</strong>:</p>
+              <p>• 地球：1年=365.25天</p>
+              <p>• 月亮：1月≈27.3天</p>
+              <p>• 月亮自转与公转周期相同（潮汐锁定）</p>
+            </div>
+          </div>
         </div>
 
         {/* 控制面板 */}

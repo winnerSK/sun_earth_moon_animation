@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Play, Pause, RotateCcw } from "lucide-react";
+import { Play, Pause, RotateCcw, Clock } from "lucide-react";
 
 interface CelestialBody {
   name: string;
@@ -9,6 +9,136 @@ interface CelestialBody {
   distance: number;
   speed: number;
   angle: number;
+}
+
+// 时钟组件
+function AnalogClock() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [time, setTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const radius = canvas.width / 2;
+    const centerX = radius;
+    const centerY = radius;
+
+    // 清空画布
+    ctx.fillStyle = "#1a1a2e";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 绘制时钟外圆
+    ctx.strokeStyle = "#4A90E2";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius - 5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 绘制时钟刻度
+    ctx.strokeStyle = "#C0C0C0";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * 30 * Math.PI) / 180;
+      const x1 = centerX + (radius - 15) * Math.cos(angle);
+      const y1 = centerY + (radius - 15) * Math.sin(angle);
+      const x2 = centerX + (radius - 5) * Math.cos(angle);
+      const y2 = centerY + (radius - 5) * Math.sin(angle);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    // 绘制数字
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 12px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 1; i <= 12; i++) {
+      const angle = ((i * 30 - 90) * Math.PI) / 180;
+      const x = centerX + (radius - 25) * Math.cos(angle);
+      const y = centerY + (radius - 25) * Math.sin(angle);
+      ctx.fillText(i.toString(), x, y);
+    }
+
+    // 获取时间
+    const hours = time.getHours() % 12;
+    const minutes = time.getMinutes();
+    const seconds = time.getSeconds();
+
+    // 绘制秒针
+    const secondAngle = ((seconds * 6 - 90) * Math.PI) / 180;
+    ctx.strokeStyle = "#FF6B6B";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.lineTo(
+      centerX + (radius - 15) * Math.cos(secondAngle),
+      centerY + (radius - 15) * Math.sin(secondAngle)
+    );
+    ctx.stroke();
+
+    // 绘制分针
+    const minuteAngle = ((minutes * 6 + seconds * 0.1 - 90) * Math.PI) / 180;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.lineTo(
+      centerX + (radius - 30) * Math.cos(minuteAngle),
+      centerY + (radius - 30) * Math.sin(minuteAngle)
+    );
+    ctx.stroke();
+
+    // 绘制时针
+    const hourAngle = ((hours * 30 + minutes * 0.5 - 90) * Math.PI) / 180;
+    ctx.strokeStyle = "#4A90E2";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.lineTo(
+      centerX + (radius - 45) * Math.cos(hourAngle),
+      centerY + (radius - 45) * Math.sin(hourAngle)
+    );
+    ctx.stroke();
+
+    // 绘制中心圆
+    ctx.fillStyle = "#4A90E2";
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }, [time]);
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <canvas
+        ref={canvasRef}
+        width={150}
+        height={150}
+        className="border-2 border-gray-600 rounded-full shadow-lg bg-gray-900"
+      />
+      <div className="text-center">
+        <div className="text-white font-mono text-lg font-bold">
+          {time.toLocaleTimeString("zh-CN")}
+        </div>
+        <div className="text-gray-400 text-sm">
+          {time.toLocaleDateString("zh-CN")}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function Home() {
@@ -159,9 +289,14 @@ export default function Home() {
           展示地球绕太阳公转、月亮绕地球公转的动态关系
         </p>
 
-        {/* 主容器：动画和数据面板 */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* 左侧：动画画布 */}
+        {/* 主容器：动画、时钟和数据面板 */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
+          {/* 左侧：时钟 */}
+          <div className="flex justify-center lg:justify-start">
+            <AnalogClock />
+          </div>
+
+          {/* 中间：动画画布 */}
           <div className="lg:col-span-2 flex justify-center">
             <canvas
               ref={canvasRef}
@@ -313,6 +448,7 @@ export default function Home() {
             <p>🌍 <strong>地球</strong>: 蓝色球体，绕太阳公转（周期最长）</p>
             <p>🌙 <strong>月亮</strong>: 灰色球体，绕地球公转（周期较短）</p>
             <p>✨ 白色圆圈表示轨道路径</p>
+            <p>🕐 <strong>左侧时钟</strong>: 显示当前实时时间</p>
           </div>
         </div>
       </div>

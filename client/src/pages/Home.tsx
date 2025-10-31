@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Play, Pause, RotateCcw, Clock } from "lucide-react";
+import { Play, Pause, RotateCcw, Upload, Download, Trash2 } from "lucide-react";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { trpc } from "@/lib/trpc";
+import { getLoginUrl } from "@/const";
+import { Streamdown } from "streamdown";
 
 interface CelestialBody {
   name: string;
@@ -146,6 +150,15 @@ export default function Home() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [animationTime, setAnimationTime] = useState(0);
+  const { user, isAuthenticated } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 文件存储相关的tRPC调用
+  const { data: files = [] } = trpc.files.list.useQuery(undefined, {
+    enabled: isAuthenticated,
+  });
+  const uploadMutation = trpc.files.upload.useMutation();
+  const deleteMutation = trpc.files.delete.useMutation();
 
   // 天体参数配置
   const sun: CelestialBody = {
@@ -176,10 +189,10 @@ export default function Home() {
   };
 
   // 计算周期（以动画帧数为单位）
-  const earthOrbitPeriod = (2 * Math.PI) / earth.speed; // 地球公转周期
-  const moonOrbitPeriod = (2 * Math.PI) / moon.speed; // 月亮公转周期
-  const earthRotationPeriod = earthOrbitPeriod / 365.25; // 地球自转周期（1年=365.25天）
-  const moonRotationPeriod = moonOrbitPeriod; // 月亮自转周期（与公转周期相同，潮汐锁定）
+  const earthOrbitPeriod = (2 * Math.PI) / earth.speed;
+  const moonOrbitPeriod = (2 * Math.PI) / moon.speed;
+  const earthRotationPeriod = earthOrbitPeriod / 365.25;
+  const moonRotationPeriod = moonOrbitPeriod;
 
   // 计算当前进度
   const earthOrbitProgress = (animationTime % earthOrbitPeriod) / earthOrbitPeriod;
@@ -279,6 +292,43 @@ export default function Home() {
     setIsPlaying(true);
   };
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      await uploadMutation.mutateAsync({
+        filename: file.name,
+        content: new Uint8Array(arrayBuffer),
+        mimeType: file.type,
+      });
+      // 重置文件输入
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } catch (error) {
+      console.error("文件上传失败:", error);
+    }
+  };
+
+  const handleDownload = (fileUrl: string, filename: string) => {
+    const a = document.createElement("a");
+    a.href = fileUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const handleDelete = async (fileId: number) => {
+    try {
+      await deleteMutation.mutateAsync({ id: fileId });
+    } catch (error) {
+      console.error("文件删除失败:", error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-6xl">
@@ -288,6 +338,23 @@ export default function Home() {
         <p className="text-gray-400 text-center mb-8">
           展示地球绕太阳公转、月亮绕地球公转的动态关系
         </p>
+
+        {/* 认证信息 */}
+        {!isAuthenticated ? (
+          <div className="bg-blue-900 border border-blue-700 rounded-lg p-4 mb-8 text-center">
+            <p className="text-white mb-3">登录后可使用文件存储功能</p>
+            <Button
+              onClick={() => (window.location.href = getLoginUrl())}
+              className="gap-2"
+            >
+              登录
+            </Button>
+          </div>
+        ) : (
+          <div className="bg-green-900 border border-green-700 rounded-lg p-4 mb-8 text-center">
+            <p className="text-white">欢迎, {user?.name}! 您已登录</p>
+          </div>
+        )}
 
         {/* 主容器：动画、时钟和数据面板 */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
@@ -401,7 +468,7 @@ export default function Home() {
         {/* 控制面板 */}
         <div className="bg-gray-800 rounded-lg p-6 space-y-6">
           {/* 播放控制 */}
-          <div className="flex gap-4 justify-center">
+          <div className="flex gap-4 justify-center flex-wrap">
             <Button
               onClick={() => setIsPlaying(!isPlaying)}
               className="gap-2"
@@ -442,6 +509,74 @@ export default function Home() {
             />
           </div>
 
+          {/* 文件存储功能 */}
+          {isAuthenticated && (
+            <div className="space-y-4 border-t border-gray-700 pt-6">
+              <h3 className="text-white font-semibold">📁 文件存储</h3>
+
+              {/* 文件上传 */}
+              <div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <Button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadMutation.isPending}
+                  className="gap-2 w-full"
+                  variant="secondary"
+                >
+                  <Upload className="w-4 h-4" />
+                  {uploadMutation.isPending ? "上传中..." : "上传文件"}
+                </Button>
+              </div>
+
+              {/* 文件列表 */}
+              {files.length > 0 ? (
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {files.map((file) => (
+                    <div
+                      key={file.id}
+                      className="bg-gray-900 rounded p-3 flex items-center justify-between text-sm"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-white truncate">{file.filename}</p>
+                        <p className="text-gray-400 text-xs">
+                          {new Date(file.createdAt).toLocaleDateString("zh-CN")}
+                        </p>
+                      </div>
+                      <div className="flex gap-2 ml-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDownload(file.url, file.filename)}
+                          className="h-8 w-8 p-0"
+                        >
+                          <Download className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDelete(file.id)}
+                          disabled={deleteMutation.isPending}
+                          className="h-8 w-8 p-0 text-red-400 hover:text-red-300"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-400 text-sm text-center py-4">
+                  还没有上传任何文件
+                </p>
+              )}
+            </div>
+          )}
+
           {/* 信息说明 */}
           <div className="bg-gray-900 rounded p-4 text-gray-300 text-sm space-y-2">
             <p>🌞 <strong>太阳</strong>: 位于中心，黄色球体</p>
@@ -449,6 +584,7 @@ export default function Home() {
             <p>🌙 <strong>月亮</strong>: 灰色球体，绕地球公转（周期较短）</p>
             <p>✨ 白色圆圈表示轨道路径</p>
             <p>🕐 <strong>左侧时钟</strong>: 显示当前实时时间</p>
+            <p>📁 <strong>文件存储</strong>: 登录后可上传和管理文件</p>
           </div>
         </div>
       </div>
